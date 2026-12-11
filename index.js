@@ -9,6 +9,9 @@ app.use(express.json());
 
 app.get('/health', async (req, res) => {
   const pong = await pingRedis(client);
+  if (!pong) {
+    return res.json({ status: 'error', pong: 'redis is not ready' });
+  }
   res.json({ status: 'ok', pong });
 });
 

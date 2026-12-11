@@ -19,7 +19,7 @@ const client = createClient({
 });
 
 const connectRedis = async () => {
-    if (client.isOpen) return client;
+    if (client.isReady) return client;
 
     client.on('error', err => console.log('Redis Client Error', err));
 
@@ -29,7 +29,6 @@ const connectRedis = async () => {
         return client;
     } catch (error) {
         console.log(error);
-        process.exit(1);
     }
 };
 
