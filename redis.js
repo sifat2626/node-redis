@@ -45,5 +45,48 @@ const pingRedis = async () => {
     }
 };
 
-module.exports = { client, connectRedis, pingRedis };
+const getCache = async (key) => {
+    if (!client.isReady) return null;
+
+    try {
+        const value = await client.get(key);
+        return value !== null ? JSON.parse(value) : null;
+    } catch (error) {
+        console.log(error);
+        return null;
+    }
+};
+
+const setCache = async (key, value, ttl = 3600) => {
+    if (!client.isReady) return false;
+
+    try {
+        await client.set(key, JSON.stringify(value), { EX: ttl });
+        return true;
+    } catch (error) {
+        console.log(error);
+        return false;
+    }
+};
+
+const invalidateCache = async (key) => {
+    if (!client.isReady) return false;
+
+    try {
+        await client.del(key);
+        return true;
+    } catch (error) {
+        console.log(error);
+        return false;
+    }
+};
+
+module.exports = {
+    client,
+    connectRedis,
+    pingRedis,
+    getCache,
+    setCache,
+    invalidateCache,
+};
 

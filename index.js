@@ -20,3 +20,30 @@ app.listen(PORT, async () => {
 
   console.log(`Server listening on http://localhost:${PORT}`);
 });
+
+app.post("/cache/set", async (req, res) => {
+  const { key, value, ttl } = req.body;
+  const setCache = await setCache(key, value, ttl);
+  if (!setCache) {
+    return res.json({ success: false, message: "Something went wrong" })
+  }
+  res.json({ success: true, message: "Cache set successfully", data })
+})
+
+app.get("/cache/get", async (req, res) => {
+  const { key } = req.body;
+  const getCache = await getCache(key);
+  if (!getCache) {
+    return res.json({ success: false, message: "Something went wrong" })
+  }
+  res.json({ success: true, message: "Cache get successfully", data })
+})
+
+app.delete("/cache/delete", async (req, res) => {
+  const { key } = req.body;
+  const deleteCache = await invalidateCache(key);
+  if (!deleteCache) {
+    return res.json({ success: false, message: "Something went wrong" })
+  }
+  res.json({ success: true, message: "Cache delete successfully", data })
+})
