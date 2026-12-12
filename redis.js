@@ -18,18 +18,14 @@ const client = createClient({
     }
 });
 
+client.on('error', err => console.log('Redis Client Error', err));
+
 const connectRedis = async () => {
     if (client.isReady) return client;
 
-    client.on('error', err => console.log('Redis Client Error', err));
-
-    try {
-        await client.connect();
-        console.log('Redis connected');
-        return client;
-    } catch (error) {
-        console.log(error);
-    }
+    await client.connect();
+    console.log('Redis connected');
+    return client;
 };
 
 
@@ -63,9 +59,9 @@ const getCache = async (key) => {
     try {
         const value = await client.get(keyCheck.key);
         if (value === null) {
-            return { ok: false, code: 'NOT_FOUND', message: 'Cache miss' };
+            return { ok: true, hit: false, data: null };
         }
-        return { ok: true, data: JSON.parse(value) };
+        return { ok: true, hit: true, data: JSON.parse(value) };
     } catch (error) {
         console.log(error);
         return { ok: false, code: 'INTERNAL_ERROR', message: 'Failed to get cache' };

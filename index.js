@@ -16,7 +16,6 @@ app.use(express.json());
 
 const STATUS_MAP = {
   INVALID_INPUT: 400,
-  NOT_FOUND: 404,
   UNAVAILABLE: 503,
   INTERNAL_ERROR: 500,
 };
@@ -64,7 +63,7 @@ app.get('/cache/get', async (req, res) => {
 
     res.status(200).json({
       success: true,
-      message: 'Cache hit',
+      hit: result.hit,
       data: result.data,
     });
   } catch (error) {
@@ -75,7 +74,7 @@ app.get('/cache/get', async (req, res) => {
 
 app.delete('/cache/delete', async (req, res) => {
   try {
-    const { key } = req.body ?? {};
+    const { key } = req.query;
     const result = await invalidateCache(key);
 
     if (!result.ok) {
@@ -96,6 +95,10 @@ app.delete('/cache/delete', async (req, res) => {
 });
 
 app.listen(PORT, async () => {
-  await connectRedis();
+  try {
+    await connectRedis();
+  } catch (error) {
+    console.error('Failed to connect to Redis on startup:', error.message);
+  }
   console.log(`Server listening on http://localhost:${PORT}`);
 });
