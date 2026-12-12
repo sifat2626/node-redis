@@ -45,39 +45,72 @@ const pingRedis = async () => {
     }
 };
 
+const validateKey = (key) => {
+    if (typeof key !== 'string' || !key.trim()) {
+        return { ok: false, code: 'INVALID_INPUT', message: 'A non-empty string key is required' };
+    }
+    return { ok: true, key: key.trim() };
+};
+
 const getCache = async (key) => {
-    if (!client.isReady) return null;
+    const keyCheck = validateKey(key);
+    if (!keyCheck.ok) return keyCheck;
+
+    if (!client.isReady) {
+        return { ok: false, code: 'UNAVAILABLE', message: 'Redis is not available' };
+    }
 
     try {
-        const value = await client.get(key);
-        return value !== null ? JSON.parse(value) : null;
+        const value = await client.get(keyCheck.key);
+        if (value === null) {
+            return { ok: false, code: 'NOT_FOUND', message: 'Cache miss' };
+        }
+        return { ok: true, data: JSON.parse(value) };
     } catch (error) {
         console.log(error);
-        return null;
+        return { ok: false, code: 'INTERNAL_ERROR', message: 'Failed to get cache' };
     }
 };
 
 const setCache = async (key, value, ttl = 3600) => {
-    if (!client.isReady) return false;
+    const keyCheck = validateKey(key);
+    if (!keyCheck.ok) return keyCheck;
+
+    if (value === undefined) {
+        return { ok: false, code: 'INVALID_INPUT', message: 'Value is required' };
+    }
+
+    if (typeof ttl !== 'number' || !Number.isInteger(ttl) || ttl <= 0) {
+        return { ok: false, code: 'INVALID_INPUT', message: 'TTL must be a positive integer' };
+    }
+
+    if (!client.isReady) {
+        return { ok: false, code: 'UNAVAILABLE', message: 'Redis is not available' };
+    }
 
     try {
-        await client.set(key, JSON.stringify(value), { EX: ttl });
-        return true;
+        await client.set(keyCheck.key, JSON.stringify(value), { EX: ttl });
+        return { ok: true, data: { key: keyCheck.key, value, ttl } };
     } catch (error) {
         console.log(error);
-        return false;
+        return { ok: false, code: 'INTERNAL_ERROR', message: 'Failed to set cache' };
     }
 };
 
 const invalidateCache = async (key) => {
-    if (!client.isReady) return false;
+    const keyCheck = validateKey(key);
+    if (!keyCheck.ok) return keyCheck;
+
+    if (!client.isReady) {
+        return { ok: false, code: 'UNAVAILABLE', message: 'Redis is not available' };
+    }
 
     try {
-        await client.del(key);
-        return true;
+        await client.del(keyCheck.key);
+        return { ok: true, data: { key: keyCheck.key } };
     } catch (error) {
         console.log(error);
-        return false;
+        return { ok: false, code: 'INTERNAL_ERROR', message: 'Failed to delete cache' };
     }
 };
 

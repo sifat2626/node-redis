@@ -1,49 +1,101 @@
 require('dotenv/config');
 const express = require('express');
-const { connectRedis, client, pingRedis } = require('./redis');
+const {
+  connectRedis,
+  client,
+  pingRedis,
+  getCache,
+  setCache,
+  invalidateCache,
+} = require('./redis');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json());
 
+const STATUS_MAP = {
+  INVALID_INPUT: 400,
+  NOT_FOUND: 404,
+  UNAVAILABLE: 503,
+  INTERNAL_ERROR: 500,
+};
+
 app.get('/health', async (req, res) => {
-  const pong = await pingRedis(client);
+  const pong = await pingRedis();
   if (!pong) {
-    return res.json({ status: 'error', pong: 'redis is not ready' });
+    return res.status(503).json({ status: 'error', pong: 'redis is not ready' });
   }
   res.json({ status: 'ok', pong });
 });
 
-app.listen(PORT, async () => {
-  const redis = await connectRedis();
+app.post('/cache/set', async (req, res) => {
+  try {
+    const { key, value, ttl } = req.body ?? {};
+    const result = await setCache(key, value, ttl);
 
-  console.log(`Server listening on http://localhost:${PORT}`);
+    if (!result.ok) {
+      return res
+        .status(STATUS_MAP[result.code] || 500)
+        .json({ success: false, message: result.message });
+    }
+
+    res.status(201).json({
+      success: true,
+      message: 'Cache set successfully',
+      data: result.data,
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'Internal server error' });
+  }
 });
 
-app.post("/cache/set", async (req, res) => {
-  const { key, value, ttl } = req.body;
-  const setCache = await setCache(key, value, ttl);
-  if (!setCache) {
-    return res.json({ success: false, message: "Something went wrong" })
-  }
-  res.json({ success: true, message: "Cache set successfully", data })
-})
+app.get('/cache/get', async (req, res) => {
+  try {
+    const { key } = req.query;
+    const result = await getCache(key);
 
-app.get("/cache/get", async (req, res) => {
-  const { key } = req.body;
-  const getCache = await getCache(key);
-  if (!getCache) {
-    return res.json({ success: false, message: "Something went wrong" })
-  }
-  res.json({ success: true, message: "Cache get successfully", data })
-})
+    if (!result.ok) {
+      return res
+        .status(STATUS_MAP[result.code] || 500)
+        .json({ success: false, message: result.message });
+    }
 
-app.delete("/cache/delete", async (req, res) => {
-  const { key } = req.body;
-  const deleteCache = await invalidateCache(key);
-  if (!deleteCache) {
-    return res.json({ success: false, message: "Something went wrong" })
+    res.status(200).json({
+      success: true,
+      message: 'Cache hit',
+      data: result.data,
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'Internal server error' });
   }
-  res.json({ success: true, message: "Cache delete successfully", data })
-})
+});
+
+app.delete('/cache/delete', async (req, res) => {
+  try {
+    const { key } = req.body ?? {};
+    const result = await invalidateCache(key);
+
+    if (!result.ok) {
+      return res
+        .status(STATUS_MAP[result.code] || 500)
+        .json({ success: false, message: result.message });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Cache invalidated successfully',
+      data: result.data,
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'Internal server error' });
+  }
+});
+
+app.listen(PORT, async () => {
+  await connectRedis();
+  console.log(`Server listening on http://localhost:${PORT}`);
+});
